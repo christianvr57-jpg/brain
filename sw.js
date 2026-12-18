@@ -10,6 +10,11 @@ self.addEventListener("activate", (e) => {
     .then((ks) => Promise.all(ks.filter((k) => k.startsWith("brain-") && k !== CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
+// Otra app de la misma web puede borrar esta caché al actualizarse: la página pide revisarla y aquí se repone.
+self.addEventListener("message", (e) => {
+  if (e.data !== "revisar-cache") return;
+  e.waitUntil(caches.open(CACHE).then(async (c) => { if ((await c.keys()).length < ARCHIVOS.length) await c.addAll(ARCHIVOS); }).catch(() => {}));
+});
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || !e.request.url.startsWith(self.registration.scope)) return;
   e.respondWith((async () => {

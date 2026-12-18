@@ -32,6 +32,7 @@ function navegar() {
   const id = (r) => r.match(/^#\/app\/(.+)/)?.[1];
   const entra = id(location.hash), sale = id(ultimaRuta);
   ultimaRuta = location.hash;
+  if (sale) revisarCache();
   if (!document.startViewTransition || quieto.matches || !!entra === !!sale) return pintar(true);
   const marcar = (sel) => document.querySelector(sel)?.classList.add("crece");
   const puerta = (x) => `.puerta[data-panel="${CSS.escape(x)}"]`;
@@ -42,7 +43,8 @@ function navegar() {
 
 const escribiendo = () => document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
 const refrescar = () => { if (["inicio", "diario"].includes(document.body.dataset.vista) && !escribiendo()) pintar(); };
-async function ponerAlDia() { if ((await E.actualizar()) || diaPintado !== hoyISO()) refrescar(); }
+const revisarCache = () => navigator.serviceWorker?.controller?.postMessage("revisar-cache");
+async function ponerAlDia() { revisarCache(); if ((await E.actualizar()) || diaPintado !== hoyISO()) refrescar(); }
 const guardarYa = () => document.querySelectorAll("textarea.papel").forEach((t) => t.dispatchEvent(new Event("guardar")));
 
 function teclado(e) {
