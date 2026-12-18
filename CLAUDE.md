@@ -9,7 +9,7 @@ Panel personal de Christian que reúne sus proyectos y su día a día. Idioma de
 - Los datos de otras apps solo se leen. Única excepción: `prepararSeccion` (`js/catalogo.js`) cambia la última sección abierta del planificador financiero.
 - El código es público: nada personal en él, ni nombres de proyectos de trabajo, privados o que solo funcionan en el PC. Esos se añaden desde Ajustes.
 - El texto del usuario entra siempre con `h()` (`js/ui.js`), nunca con `innerHTML`. Las direcciones pasan por `urlSegura`.
-- Cada registro lleva `at`; de eso dependen las copias y una futura sincronización.
+- Cada registro lleva `at`; de eso dependen las copias y la sincronización (`js/sinc.js`). Para borrar, `D.borrar` (deja una marca): nunca quitar el registro sin más, o volvería desde otro dispositivo.
 - Al añadir un archivo JS, súmalo a `ARCHIVOS` en `sw.js`.
 
 ## Diseño

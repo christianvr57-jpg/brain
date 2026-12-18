@@ -1,5 +1,6 @@
 import * as D from "./datos.js";
 import { paneles, panel, cambiarPanel, mover, nuevoPanel, urlSegura, COLORES } from "./catalogo.js";
+import * as S from "./sinc.js";
 import { hoyISO, fechaConAnio } from "./fechas.js";
 import { h, boton, aviso } from "./ui.js";
 
@@ -68,6 +69,42 @@ function seccionPaneles(abrirNuevo) {
     h("button", { type: "button", class: "bot", onclick: () => dialogo(null, pintar) }, "Añadir proyecto")), pintar];
 }
 
+const CREAR_CLAVE = "https://github.com/settings/personal-access-tokens/new?name=BRAIN&description=Sincronizar+BRAIN&target_name=christianvr57-jpg&expires_in=365&contents=write";
+function seccionSinc() {
+  const sitio = h("section", {});
+  const fuera = (texto, href) => h("a", { href, target: "_blank", rel: "noopener noreferrer" }, texto);
+  const pintar = () => {
+    if (S.conectado()) {
+      const linea = h("p", { role: "status" }, S.estadoActual().texto);
+      const dejar = S.alCambiarEstado(({ texto }) => (linea.isConnected ? linea.replaceChildren(texto) : dejar()));
+      sitio.replaceChildren(h("h2", {}, "Sincronización"), linea,
+        h("p", {}, "El diario, las tareas y los paneles van a tu repositorio privado ", fuera("brain-datos", "https://github.com/" + S.REPO), " y de ahí a tus otros dispositivos."),
+        h("div", { class: "acciones izq" }, h("button", { type: "button", class: "bot", onclick: () => S.sincronizar() }, "Sincronizar ahora"),
+          h("button", { type: "button", class: "bot suave", onclick: () => { S.desconectar(); pintar(); aviso("Este dispositivo ya no se sincroniza. Tus datos siguen aquí."); } }, "Desconectar")));
+      return;
+    }
+    const clave = h("input", { class: "campo", type: "password", "aria-label": "Clave de GitHub", placeholder: "github_pat_…", autocomplete: "off", spellcheck: "false" });
+    const error = h("p", { class: "error", role: "alert" }), bot = h("button", { class: "bot" }, "Conectar");
+    const enviar = async (e) => {
+      e.preventDefault();
+      bot.disabled = true; bot.textContent = "Conectando…"; error.replaceChildren();
+      const mal = await S.conectar(clave.value);
+      if (!mal) { pintar(); return aviso("Dispositivo conectado"); }
+      bot.disabled = false; bot.textContent = "Conectar"; error.replaceChildren(mal);
+    };
+    sitio.replaceChildren(h("h2", {}, "Sincronización"),
+      h("p", {}, "Conecta cada dispositivo para tener el mismo diario, tareas y paneles en todos."),
+      h("ol", { class: "pasos-clave" },
+        h("li", {}, fuera("Crea una clave en GitHub", CREAR_CLAVE), "."),
+        h("li", {}, "En «Repository access» elige «Only select repositories» y marca solo brain-datos."),
+        h("li", {}, "En «Permissions», comprueba que Contents está en «Read and write»."),
+        h("li", {}, "Genera la clave, cópiala y pégala aquí. Sirve la misma para todos tus dispositivos.")),
+      h("form", { class: "conectar", onsubmit: enviar }, clave, bot), error);
+  };
+  pintar();
+  return sitio;
+}
+
 function seccionDatos(alRecuperar) {
   const ultima = h("span", {});
   const pintar = () => { const c = D.ajustes().copia; ultima.textContent = c ? `Última copia: ${fechaConAnio(c).toLowerCase()}.` : "Aún no has guardado ninguna."; };
@@ -91,7 +128,7 @@ function seccionDatos(alRecuperar) {
   };
   const archivo = h("input", { type: "file", accept: "application/json,.json", hidden: true, onchange: recuperar });
   return h("section", {}, h("h2", {}, "Tus datos"),
-    h("p", {}, "El diario, las tareas y los paneles se guardan solo en este navegador. Guarda una copia de vez en cuando, o para llevarlos a otro dispositivo. ", ultima),
+    h("p", {}, "El diario, las tareas y los paneles se guardan en este navegador, y en la nube si está conectado. Una copia en archivo nunca sobra. ", ultima),
     h("div", { class: "acciones izq" }, h("button", { type: "button", class: "bot", onclick: guardar }, "Guardar copia"), h("button", { type: "button", class: "bot suave", onclick: () => archivo.click() }, "Recuperar copia"), archivo));
 }
 
@@ -100,6 +137,7 @@ export function ajustes(arg) {
   return h("div", { class: "ajustes" }, h("h1", {}, "Ajustes"), paneles_,
     h("section", {}, h("h2", {}, "Aspecto"), h("div", { class: "seg" }, Object.entries(TEMAS).map(([k, n]) =>
       h("label", {}, h("input", { type: "radio", name: "tema", value: k, checked: D.ajustes().tema === k, onchange: () => { D.ponerAjuste({ tema: k }); aplicarTema(); } }), h("span", {}, n))))),
+    seccionSinc(),
     seccionDatos(() => { aplicarTema(); repintar(); }),
     h("section", { class: "solo-teclado" }, h("h2", {}, "Teclado"), h("p", {}, h("kbd", {}, "1"), " a ", h("kbd", {}, "9"), " abre un panel, ", h("kbd", {}, "N"), " añade una tarea y ", h("kbd", {}, "Esc"), " vuelve al panel.")));
 }

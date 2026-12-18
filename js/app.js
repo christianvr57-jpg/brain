@@ -1,5 +1,6 @@
 import * as D from "./datos.js";
 import * as E from "./entreno.js";
+import * as S from "./sinc.js";
 import { visibles } from "./catalogo.js";
 import { hoyISO } from "./fechas.js";
 import { h, aviso } from "./ui.js";
@@ -12,7 +13,7 @@ const main = document.getElementById("vista");
 const quieto = matchMedia("(prefers-reduced-motion: reduce)");
 const SECCION = { app: "app", diario: "diario", dia: "diario", ajustes: "ajustes" };
 const VISTA = { app: marco, diario, dia, ajustes };
-let diaPintado = "", ultimaRuta = "";
+let diaPintado = "", ultimaRuta = "", pendiente = false;
 
 function pintar(cambiaPagina) {
   const [v, arg] = location.hash.replace(/^#\/?/, "").split("/");
@@ -42,10 +43,15 @@ function navegar() {
 }
 
 const escribiendo = () => document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
-const refrescar = () => { if (["inicio", "diario"].includes(document.body.dataset.vista) && !escribiendo()) pintar(); };
+const refrescar = () => {
+  if (!["inicio", "diario"].includes(document.body.dataset.vista)) return;
+  pendiente = !!escribiendo(); // no se repinta mientras escribes: se hará en cuanto se pueda
+  if (!pendiente) pintar();
+};
 const revisarCache = () => navigator.serviceWorker?.controller?.postMessage("revisar-cache");
 async function ponerAlDia() { revisarCache(); if ((await E.actualizar()) || diaPintado !== hoyISO()) refrescar(); }
-const guardarYa = () => document.querySelectorAll("textarea.papel").forEach((t) => t.dispatchEvent(new Event("guardar")));
+const alDiario = (evento) => document.querySelectorAll("textarea.papel").forEach((t) => t.dispatchEvent(new Event(evento)));
+const guardarYa = () => alDiario("guardar");
 
 function teclado(e) {
   if (e.ctrlKey || e.metaKey || e.altKey || escribiendo()) return;
@@ -71,10 +77,14 @@ try {
   D.alCambiar((motivo) => {
     if (motivo === "error") return aviso("No se ha podido guardar. Revisa el espacio libre del dispositivo.");
     aplicarTema();
+    alDiario("refrescar");
     refrescar();
   });
   document.addEventListener("visibilitychange", () => (document.visibilityState === "visible" ? ponerAlDia() : guardarYa()));
-  setInterval(() => { if (diaPintado !== hoyISO()) refrescar(); }, 60000);
+  setInterval(() => { if (pendiente || diaPintado !== hoyISO()) refrescar(); }, 10000);
+  let antes = "";
+  S.alCambiarEstado(({ tipo }) => { if (tipo !== antes && [tipo, antes].some((x) => x === "clave" || x === "datos") && tipo !== "sincronizando") refrescar(); if (tipo !== "sincronizando") antes = tipo; });
+  S.iniciar(guardarYa);
   ponerAlDia();
 } catch (e) {
   console.error(e);

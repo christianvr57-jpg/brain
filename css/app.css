@@ -176,6 +176,8 @@ body[data-vista="app"] main { max-width: none; padding: 0; }
 .muestra { flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--c); }
 .oculto .muestra, .oculto .txt { opacity: .5; }
 .enlace { min-height: 44px; padding: 0 8px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
+.pasos-clave { list-style: decimal; padding-left: 1.3em; margin-bottom: 16px; display: grid; gap: 6px; max-width: 62ch; }
+.conectar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; max-width: 520px; margin-bottom: 10px; }
 .seg { display: flex; flex-wrap: wrap; gap: 8px; }
 .seg input { position: absolute; opacity: 0; }
 .seg span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--velo); cursor: pointer; }

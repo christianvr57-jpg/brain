@@ -1,5 +1,6 @@
 import * as D from "./datos.js";
 import * as E from "./entreno.js";
+import * as S from "./sinc.js";
 import { visibles } from "./catalogo.js";
 import { hoyISO, semanaDe, fechaLarga, fechaConAnio, diaSemana, nombreMes } from "./fechas.js";
 import { h, forma, icono, campoDiario } from "./ui.js";
@@ -49,9 +50,10 @@ export function inicio() {
   const zona = h("section", { class: "zona", "aria-label": "Tus paneles" }, puertas(hoy));
   return h("div", { class: "inicio" },
     h("div", { class: "fecha" }, h("h1", {}, fechaLarga(hoy)), semana(hoy)),
-    D.copiaPendiente() && h("p", { class: "nota" }, "Hace más de un mes que no guardas una copia de tu diario y tus tareas. ", h("a", { href: "#/ajustes" }, "Guardar copia")),
+    S.conectado() && ["clave", "datos"].includes(S.estadoActual().tipo) && h("p", { class: "nota" }, S.estadoActual().texto + " ", h("a", { href: "#/ajustes" }, "Ir a Ajustes")),
+    !S.conectado() && D.copiaPendiente() && h("p", { class: "nota" }, "Hace más de un mes que no guardas una copia de tu diario y tus tareas. ", h("a", { href: "#/ajustes" }, "Guardar copia")),
     h("div", { class: "cuerpo" }, zona,
       h("aside", { class: "lado" },
         h("section", {}, h("h2", {}, "Tareas de hoy"), listaTareas(hoy, hoy, () => zona.replaceChildren(puertas(hoy)))),
-        h("section", {}, h("h2", {}, "Diario"), campoDiario(D.dia(hoy).texto, (t) => D.ponerTexto(hoy, t), `Diario del ${fechaConAnio(hoy)}`, "¿Qué quieres recordar de hoy?")))));
+        h("section", {}, h("h2", {}, "Diario"), campoDiario(() => D.dia(hoy).texto, (t) => D.ponerTexto(hoy, t), `Diario del ${fechaConAnio(hoy)}`, "¿Qué quieres recordar de hoy?")))));
 }

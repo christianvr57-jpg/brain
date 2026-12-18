@@ -38,7 +38,11 @@ En `https://christianvr57-jpg.github.io/brain/`, la misma web que las demás app
 
 ## Datos
 
-- Diario, tareas y paneles: IndexedDB `brain`, solo en el navegador donde se escriben. No se suben a ningún sitio ni se sincronizan entre dispositivos; para pasarlos se usa la copia de Ajustes. Al recuperar una copia gana lo más reciente de cada cosa.
+- Diario, tareas y paneles: IndexedDB `brain`, en cada navegador. Al recuperar una copia gana lo más reciente de cada cosa.
+- Sincronización (opcional, Ajustes › Sincronización): con el repositorio **privado** `brain-datos`, un archivo por año de diario y de tareas y otro con los paneles. Van sin cifrar: los puede leer quien tenga acceso a esa cuenta de GitHub. El historial de commits guarda las versiones anteriores.
+  - Cada dispositivo necesita una clave de GitHub (*fine-grained token*) limitada a `brain-datos` con *Contents: Read and write*. Se queda en ese navegador.
+  - Si el mismo día se escribe en dos sitios sin conexión, se conservan los dos textos. En tareas y paneles gana el último cambio.
+  - El tema y la fecha de la última copia son de cada dispositivo.
 - Entreno y comida: se leen de los JSON que publica `mi-planning` (`data/plan-dias.json` y `data/diario.json`). BRAIN no los modifica.
 - Finanzas: BRAIN no lee ninguna cifra, porque están cifradas con la contraseña de cada perfil.
 - En iPhone, una app instalada en la pantalla de inicio guarda sus datos aparte de Safari y de las demás: lo registrado en «Mi planning» instalada no aparece al abrirla dentro de BRAIN, y al revés.

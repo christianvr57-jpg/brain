@@ -59,16 +59,24 @@ export function aviso(texto, deshacer) {
   reloj = setTimeout(() => sitio.replaceChildren(), 6000);
 }
 
-/** Área de texto que crece y se guarda sola (medio segundo después de escribir, al salir del campo o al cerrar). */
-export function campoDiario(valor, guardar, etiqueta, pista) {
+/** Área de texto que crece y se guarda sola (medio segundo después de escribir, al salir del campo o al cerrar).
+    Con el evento "refrescar" muestra lo que haya llegado de otro dispositivo sin mover el cursor. */
+export function campoDiario(leer, guardar, etiqueta, pista) {
   const ta = h("textarea", { class: "papel", rows: 3, "aria-label": etiqueta, placeholder: pista });
-  ta.value = valor;
+  ta.value = leer();
   let t = null;
   const crecer = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };
   const ya = () => { if (t !== null) { clearTimeout(t); t = null; guardar(ta.value); } };
   ta.addEventListener("input", () => { crecer(); clearTimeout(t); t = setTimeout(ya, 500); });
   ta.addEventListener("blur", ya);
   ta.addEventListener("guardar", ya);
+  ta.addEventListener("refrescar", () => {
+    if (t !== null || leer().trim() === ta.value.trim()) return;
+    const { selectionStart: a, selectionEnd: b } = ta;
+    ta.value = leer();
+    ta.setSelectionRange(a, b);
+    crecer();
+  });
   requestAnimationFrame(crecer);
   return ta;
 }

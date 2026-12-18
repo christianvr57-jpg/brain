@@ -45,7 +45,7 @@ export function dia(arg) {
       f !== hoy && h("a", { class: "bot suave", href: "#/dia/" + hoy }, "Ir a hoy")),
     h("div", { class: "dos" },
       h("div", {},
-        f <= hoy && h("section", {}, h("h2", {}, "Diario"), campoDiario(D.dia(f).texto, (t) => D.ponerTexto(f, t), `Diario del ${fechaConAnio(f)}`, "¿Qué quieres recordar de este día?")),
+        f <= hoy && h("section", {}, h("h2", {}, "Diario"), campoDiario(() => D.dia(f).texto, (t) => D.ponerTexto(f, t), `Diario del ${fechaConAnio(f)}`, "¿Qué quieres recordar de este día?")),
         h("section", {}, h("h2", {}, "Tareas"), listaTareas(f, hoy))),
       h("div", {},
         s && h("section", { class: "bloque c-coral" }, h("h2", {}, s.titulo),

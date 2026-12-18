@@ -1,11 +1,12 @@
 // Almacén de BRAIN: IndexedDB "brain", un registro por cosa, todo en memoria al arrancar.
-// Claves: "dia:AAAA-MM-DD" · "tarea:<id>" · "panel:<id>" · "ajustes"
+// Claves: "dia:AAAA-MM-DD" · "tarea:<id>" · "panel:<id>" · "ajustes" · "sinc" (lo que se sabe de la nube, ver sinc.js)
+// Lo borrado deja una marca { borrado, at } para que los demás dispositivos también lo borren.
 // Cada registro lleva `at` (última modificación): al importar una copia gana el más reciente.
 import { hoyISO } from "./fechas.js";
 
 const mem = new Map();
 const oyentes = new Set();
-let bd = null, canal = null;
+let bd = null, canal = null, trasGuardar = () => {};
 
 const pedir = (req) => new Promise((ok, mal) => { req.onsuccess = () => ok(req.result); req.onerror = () => mal(req.error); });
 
@@ -28,10 +29,11 @@ async function recargar() {
 }
 const avisar = (motivo) => oyentes.forEach((fn) => fn(motivo));
 export const alCambiar = (fn) => oyentes.add(fn);
+export const alGuardar = (fn) => { trasGuardar = fn; };
 
 async function escribir(cambios) {
   const tx = bd.transaction("datos", "readwrite"), t = tx.objectStore("datos");
-  for (const [k, v] of cambios) v === null ? t.delete(k) : t.put(v, k);
+  for (const [k, v] of cambios) t.put(v, k);
   await new Promise((ok, mal) => { tx.oncomplete = ok; tx.onerror = tx.onabort = () => mal(tx.error); });
   canal?.postMessage(1);
 }
@@ -39,14 +41,12 @@ export function guardar(clave, valor) {
   const v = { ...valor, at: new Date().toISOString() };
   mem.set(clave, v);
   escribir([[clave, v]]).catch(() => avisar("error"));
+  trasGuardar();
   return v;
 }
-export function borrar(clave) {
-  mem.delete(clave);
-  escribir([[clave, null]]).catch(() => avisar("error"));
-}
-export const leer = (clave) => mem.get(clave) || null;
-const conPrefijo = (p) => [...mem].filter(([k]) => k.startsWith(p)).map(([k, v]) => ({ ...v, id: k.slice(p.length) }));
+export const borrar = (clave) => { guardar(clave, { borrado: true }); };
+export const leer = (clave) => { const v = mem.get(clave); return v && !v.borrado ? v : null; };
+const conPrefijo = (p) => [...mem].filter(([k, v]) => k.startsWith(p) && !v.borrado).map(([k, v]) => ({ ...v, id: k.slice(p.length) }));
 export const todosPaneles = () => conPrefijo("panel:");
 
 // ——— Ajustes ———
@@ -84,24 +84,37 @@ export function tareasDe(lista, fecha, hoy) {
 }
 
 // ——— Copias ———
-export const exportar = () => JSON.stringify({ app: "brain", version: 1, exportado: new Date().toISOString(), datos: Object.fromEntries(mem) }, null, 1);
+export const exportar = () => JSON.stringify({ app: "brain", version: 1, exportado: new Date().toISOString(), datos: Object.fromEntries([...mem].filter(([k, v]) => k !== "sinc" && !v.borrado)) }, null, 1);
 const CLAVE_OK = /^(dia:\d{4}-\d{2}-\d{2}|tarea:[a-z0-9]+|panel:[a-z0-9-]+|ajustes)$/;
 const textoOk = (k, v) => (k.startsWith("dia:") || k.startsWith("tarea:") ? typeof v.texto === "string" : true) && (k.startsWith("tarea:") ? typeof v.fecha === "string" : true);
-/** Registros de la copia que son nuevos o más recientes que los actuales. */
+export const registroValido = (k, v) => CLAVE_OK.test(k) && !!v && typeof v === "object" && typeof v.at === "string" && (v.borrado === true || textoOk(k, v));
+/** Registros de la copia que son nuevos, más recientes que los actuales o que se habían borrado. */
 export function mezclar(actual, texto) {
   const c = JSON.parse(texto);
   if (c?.app !== "brain" || !c.datos || typeof c.datos !== "object") throw new Error("Este archivo no es una copia de BRAIN.");
-  return Object.entries(c.datos).filter(([k, v]) => CLAVE_OK.test(k) && v && typeof v === "object" && textoOk(k, v) && (v.at || "") > (actual.get(k)?.at || ""));
+  const ahora = new Date().toISOString();
+  return Object.entries(c.datos).filter(([k, v]) => registroValido(k, v) && !v.borrado && (actual.get(k)?.borrado || v.at > (actual.get(k)?.at || "")))
+    .map(([k, v]) => [k, actual.get(k)?.borrado ? { ...v, at: ahora } : v]);
 }
 export async function importar(texto) {
   const cambios = mezclar(mem, texto);
   await escribir(cambios);
   cambios.forEach(([k, v]) => mem.set(k, v));
+  trasGuardar();
   return cambios.length;
+}
+
+// ——— Para la sincronización ———
+export const crudos = () => mem;
+export async function aplicar(cambios, sinc) {
+  const todo = [...cambios, ["sinc", sinc]];
+  todo.forEach(([k, v]) => mem.set(k, v));
+  if (cambios.length) avisar("nube");
+  await escribir(todo);
 }
 /** Toca recordar la copia: hay algo que perder y han pasado 30 días desde la última. */
 export function copiaPendiente() {
-  const n = [...mem.keys()].filter((k) => /^(dia|tarea):/.test(k)).length;
+  const n = conPrefijo("dia:").length + conPrefijo("tarea:").length;
   const { copia } = ajustes();
   return n >= 10 && (!copia || (Date.parse(hoyISO()) - Date.parse(copia)) / 864e5 >= 30);
 }
