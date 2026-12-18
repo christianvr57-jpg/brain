@@ -1,0 +1,82 @@
+import * as D from "./datos.js";
+import * as E from "./entreno.js";
+import { visibles } from "./catalogo.js";
+import { hoyISO } from "./fechas.js";
+import { h, aviso } from "./ui.js";
+import { inicio } from "./inicio.js";
+import { diario, dia } from "./diario.js";
+import { marco } from "./marco.js";
+import { ajustes, aplicarTema } from "./ajustes.js";
+
+const main = document.getElementById("vista");
+const quieto = matchMedia("(prefers-reduced-motion: reduce)");
+const SECCION = { app: "app", diario: "diario", dia: "diario", ajustes: "ajustes" };
+const VISTA = { app: marco, diario, dia, ajustes };
+let diaPintado = "", ultimaRuta = "";
+
+function pintar(cambiaPagina) {
+  const [v, arg] = location.hash.replace(/^#\/?/, "").split("/");
+  const seccion = SECCION[v] || "inicio";
+  // Lo que se esté escribiendo se guarda al perder el foco, antes de quitarlo de la pantalla.
+  if (main.contains(document.activeElement)) document.activeElement.blur();
+  document.body.dataset.vista = seccion;
+  document.querySelectorAll("[data-nav]").forEach((a) => (a.dataset.nav === seccion ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  main.replaceChildren((VISTA[v] || inicio)(arg));
+  document.title = seccion === "inicio" ? "BRAIN" : `${main.querySelector(".barra b, h1")?.textContent} · BRAIN`;
+  diaPintado = hoyISO();
+  if (cambiaPagina) { main.focus({ preventScroll: true }); scrollTo(0, 0); }
+}
+
+/** Al entrar en un panel, su bloque de color crece hasta ser la barra de la app; al volver, hace el camino inverso. */
+function navegar() {
+  const id = (r) => r.match(/^#\/app\/(.+)/)?.[1];
+  const entra = id(location.hash), sale = id(ultimaRuta);
+  ultimaRuta = location.hash;
+  if (!document.startViewTransition || quieto.matches || !!entra === !!sale) return pintar(true);
+  const marcar = (sel) => document.querySelector(sel)?.classList.add("crece");
+  const puerta = (x) => `.puerta[data-panel="${CSS.escape(x)}"]`;
+  marcar(entra ? puerta(entra) : ".barra");
+  const t = document.startViewTransition(() => { pintar(true); marcar(entra ? ".barra" : puerta(sale)); });
+  t.finished.catch(() => {}).then(() => document.querySelectorAll(".crece").forEach((e) => e.classList.remove("crece")));
+}
+
+const escribiendo = () => document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+const refrescar = () => { if (["inicio", "diario"].includes(document.body.dataset.vista) && !escribiendo()) pintar(); };
+async function ponerAlDia() { if ((await E.actualizar()) || diaPintado !== hoyISO()) refrescar(); }
+const guardarYa = () => document.querySelectorAll("textarea.papel").forEach((t) => t.dispatchEvent(new Event("guardar")));
+
+function teclado(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey || escribiendo()) return;
+  if (e.key === "Escape") location.hash = "#/";
+  else if (/^[1-9]$/.test(e.key)) {
+    const p = visibles()[e.key - 1];
+    if (p?.dentro) location.hash = "#/app/" + p.id;
+    else if (p) open(p.url, "_blank", "noopener");
+  } else if (e.key.toLowerCase() === "n") {
+    const c = main.querySelector(".nueva input");
+    if (c) { e.preventDefault(); c.focus(); }
+  }
+}
+
+try {
+  await D.abrir();
+  aplicarTema();
+  ultimaRuta = location.hash;
+  pintar();
+  addEventListener("hashchange", navegar);
+  addEventListener("keydown", teclado);
+  addEventListener("pagehide", guardarYa);
+  D.alCambiar((motivo) => {
+    if (motivo === "error") return aviso("No se ha podido guardar. Revisa el espacio libre del dispositivo.");
+    aplicarTema();
+    refrescar();
+  });
+  document.addEventListener("visibilitychange", () => (document.visibilityState === "visible" ? ponerAlDia() : guardarYa()));
+  setInterval(() => { if (diaPintado !== hoyISO()) refrescar(); }, 60000);
+  ponerAlDia();
+} catch (e) {
+  console.error(e);
+  main.replaceChildren(h("div", { class: "perdido" }, h("h1", {}, "BRAIN no puede abrir sus datos"),
+    h("p", {}, "Suele pasar en ventanas privadas. Ábrelo en una ventana normal y vuelve a cargar la página.")));
+}
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");

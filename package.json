@@ -1,0 +1,9 @@
+{
+  "name": "brain",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/servir.mjs",
+    "test": "node --test tests/datos.test.js"
+  }
+}

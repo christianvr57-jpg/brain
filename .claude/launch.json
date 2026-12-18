@@ -1,0 +1,13 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "brain",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/servir.mjs"
+      ],
+      "port": 8790
+    }
+  ]
+}
